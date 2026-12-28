@@ -15,7 +15,7 @@ priv fn word(b: u8) -> bool {
 // Deliberately limited to ASCII. In fold mode other UTF-8 bytes are kept.
 fn key_for(text: str, mode: str) -> str {
     if mode == "exact" { return text.clone() }
-    let phrase = mode == "phrase"
+    let phrase = mode == "phrase" || mode == "consensus"
     if !phrase && mode != "fold" { return "" }
     let buf = std.bytes.of_str(text)
     let stop = text.len()
@@ -85,4 +85,21 @@ fn paired(raw: [u8]) -> bool {
         }
     }
     true
+}
+
+priv fn has_token(query: str, tok: str) -> bool {
+    let buf = " ${query} "
+    let pattern = " ${tok} "
+    std.bytes.find(buf, 0, buf.len(), pattern) < buf.len()
+}
+
+fn contains_pair(query: str, pair: str) -> bool {
+    let n = pair.len()
+    let i = std.bytes.find_byte(pair, 0, n, 32)
+    if i == 0 || i + 1 >= n { return false }
+    if std.bytes.find_byte(pair, i + 1, n, 32) < n { return false }
+    let view = std.bytes.of_str(pair)
+    let first = std.text.from_utf8_slice(view[0..i]) ?? return false
+    let second = std.text.from_utf8_slice(view[i + 1..n]) ?? return false
+    first != second && has_token(query, first) && has_token(query, second)
 }

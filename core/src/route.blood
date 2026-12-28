@@ -38,7 +38,7 @@ priv fn reply(route: str, reason: str, label: str) -> str {
 }
 
 // Decisions are queue labels. There is no dispatch or write authority here.
-priv fn decide(r: Request) -> str {
+priv fn decide(r: Request, supported: bool) -> str {
     if r.scope.len() == 0 || r.scope.len() > 256 || r.saved_scope.len() > 256
         || r.label.len() > 256 || r.example.len() > 4096 || r.stalls > 1000000 {
         return INVALID
@@ -53,7 +53,10 @@ priv fn decide(r: Request) -> str {
     if !r.reviewed { return reply("model", "unreviewed", "") }
     if !r.fresh { return reply("model", "stale", "") }
     if r.scope != r.saved_scope { return reply("model", "scope", "") }
-    let hit = if r.mode == "phrase" { contains_four(query, candidate) } else { query == candidate }
+    if !supported { return reply("model", "weak", "") }
+    let hit = if r.mode == "phrase" { contains_four(query, candidate) }
+        else if r.mode == "consensus" { contains_pair(query, candidate) }
+        else { query == candidate }
     if r.example.len() == 0 || r.label.len() == 0 || !hit {
         return reply("model", "miss", "")
     }
@@ -66,6 +69,8 @@ priv fn bit(name: str) -> u64 {
         "label" => 16, "scope" => 32, "saved_scope" => 64,
         "reviewed" => 128, "conflict" => 256, "fresh" => 512,
         "needs_human" => 1024, "missing" => 2048, "stalls" => 4096,
+        "support" => 8192, "least" => 16384, "votes" => 32768, "total" => 65536,
+        "word_gap" => 131072, "mixed_gap" => 262144,
         _ => 0,
     }
 }
@@ -96,10 +101,26 @@ priv fn parse(raw: [u8]) -> str fails { std.json.Bad } {
         w.end_object()
         return w.finish()
     }
-    if seen != 8191 { return INVALID }
+    if seen != 8191 && seen != 524287 { return INVALID }
     let r = std.json.decode_bytes<Request>(raw)?
     if r.op != "route" || r.text.len() == 0 || r.text.len() > 4096 { return INVALID }
-    decide(r)
+    if r.mode != "consensus" {
+        if seen != 8191 { return INVALID }
+        return decide(r, true)
+    }
+    if seen != 524287 { return INVALID }
+    let root = std.json.Cursor.new(raw)
+    let support = root.field("support")?.as_u64()?
+    let least = root.field("least")?.as_u64()?
+    let votes = root.field("votes")?.as_u64()?
+    let total = root.field("total")?.as_u64()?
+    let word_gap = root.field("word_gap")?.as_u64()?
+    let mixed_gap = root.field("mixed_gap")?.as_u64()?
+    if support > 50000 || least > 50000 || votes > total || total > 50000
+        || word_gap > 1000000 || mixed_gap > 1000000 { return INVALID }
+    let supported = support >= 10 && least >= 2 && votes >= 5 && 5u64 * votes >= 4u64 * total
+        && word_gap >= 100000 && mixed_gap >= 100000 && r.label != "oos"
+    decide(r, supported)
 }
 
 pub fn process(raw: [u8]) -> str {
