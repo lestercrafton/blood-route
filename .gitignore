@@ -1,0 +1,30 @@
+# Blood build/store artifacts and compiled binaries
+.blood/
+cli/blood-route
+core/blood-route
+*.wasm
+*.profdata
+*.o
+*.a
+*.dylib
+*.so
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Node
+node_modules/
+
+# OS / Editor
+.DS_Store
+*.swp
+*.swo
+*~
+
+*.sqlite*
+bench/data/
+*.db
+cli/cli

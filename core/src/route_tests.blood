@@ -1,0 +1,10 @@
+namespace core
+
+test "invalid object" {
+    assert process("{}") == INVALID
+    assert process("{\"op\":\"key\",\"mode\":\"exact\",\"text\":\"x\",\"text\":\"x\"}") == INVALID
+}
+
+test "identity" {
+    assert process("{\"op\":\"key\",\"mode\":\"exact\",\"text\":\"ABC?\"}") == "{\"key\":\"ABC?\"}"
+}

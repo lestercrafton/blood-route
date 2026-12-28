@@ -1,0 +1,69 @@
+namespace cli
+
+priv fn send(msg: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let out = std.bytes.Bytes.with_capacity(msg.len() + 1)
+    out.push_str(msg)
+    out.push_byte(10)
+    std.sys.Stdio.write_out(out)?
+}
+
+priv fn session() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let chunk = std.bytes.Bytes.with_capacity(8192)
+    let line = std.bytes.Bytes.with_capacity(1024)
+    let drop = false
+    loop {
+        chunk.clear()
+        let n = std.sys.Stdio.read_in(mut chunk)?
+        if n == 0 { break }
+        let pos: u64 = 0
+        let buf = chunk.view_of()
+        while pos < n {
+            let stop = std.bytes.find_byte(buf, pos, n, 10)
+            if line.len() + (stop - pos) > core.LIMIT { drop = true }
+            if !drop { line.push_bytes(buf[pos..stop]) }
+            if stop < n {
+                if drop { send(core.INVALID)? } else { send(core.process(line.view_of()))? }
+                line.clear()
+                drop = false
+            }
+            pos = stop + 1
+        }
+    }
+    if drop { send(core.INVALID)? }
+    else if !line.is_empty() { send(core.process(line.view_of()))? }
+}
+
+priv fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if args.len() == 0 {
+        let raw = std.sys.Stdio.read_all_bytes(core.LIMIT)?
+        let result = core.process(raw.view_of())
+        send(result)?
+        return if result == core.INVALID { 2u8 } else { 0u8 }
+    }
+    if args.len() == 1 {
+        if args[0] == "--session" {
+            session()?
+            return 0u8
+        }
+        if args[0] == "--version" {
+            send("blood-route 0.1.0")?
+            return 0u8
+        }
+        if args[0] == "--help" {
+            send("blood-route [--session|--version|--help]  JSON on stdin. Use --session for one request per line.")?
+            return 0u8
+        }
+    }
+    send(core.INVALID)?
+    2u8
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
+    try { run(std.os.args())? } catch {
+        e => {
+            std.sys.Stdio.eprintln("blood-route input or output failed: $e")
+            let _ = send(core.INVALID) ?? ()
+            2u8
+        },
+    }
+}

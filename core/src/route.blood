@@ -1,0 +1,103 @@
+namespace core
+
+pub const INVALID: str = "{\"error\":\"invalid\"}"
+pub const LIMIT: u64 = 65536
+
+@derive(std.Json)
+priv struct Query {
+    op: str
+    mode: str
+    text: str
+}
+
+@derive(std.Json)
+priv struct Request {
+    op: str
+    mode: str
+    text: str
+    example: str
+    label: str
+    scope: str
+    saved_scope: str
+    reviewed: bool
+    conflict: bool
+    fresh: bool
+    needs_human: bool
+    missing: bool
+    stalls: u64
+}
+
+priv fn reply(route: str, reason: str, label: str) -> str {
+    let w = std.json.Writer.with_capacity(96)
+    w.begin_object()
+    w.field_str("route", route)
+    w.field_str("reason", reason)
+    w.field_str("label", label)
+    w.end_object()
+    w.finish()
+}
+
+// Decisions are queue labels. There is no dispatch or write authority here.
+priv fn decide(r: Request) -> str {
+    if r.scope.len() == 0 || r.scope.len() > 256 || r.saved_scope.len() > 256
+        || r.label.len() > 256 || r.example.len() > 4096 || r.stalls > 1000000 {
+        return INVALID
+    }
+    if r.needs_human { return reply("human", "required", "") }
+    if r.stalls >= 3 { return reply("human", "stalled", "") }
+    if r.missing { return reply("fetch", "missing", "") }
+    if r.conflict { return reply("human", "conflict", "") }
+    if !r.reviewed { return reply("model", "unreviewed", "") }
+    if !r.fresh { return reply("model", "stale", "") }
+    if r.scope != r.saved_scope { return reply("model", "scope", "") }
+    if r.example.len() == 0 || r.label.len() == 0 || r.text != r.example {
+        return reply("model", "miss", "")
+    }
+    reply("local", "match", r.label)
+}
+
+priv fn bit(name: str) -> u64 {
+    match name {
+        "op" => 1, "mode" => 2, "text" => 4, "example" => 8,
+        "label" => 16, "scope" => 32, "saved_scope" => 64,
+        "reviewed" => 128, "conflict" => 256, "fresh" => 512,
+        "needs_human" => 1024, "missing" => 2048, "stalls" => 4096,
+        _ => 0,
+    }
+}
+
+// Check decoded names before deserialization, including escaped duplicate keys.
+priv fn parse(raw: [u8]) -> str fails { std.json.Bad } {
+    let c = std.json.Cursor.new(raw)
+    let seen: u64 = 0
+    loop {
+        match c.next_field()? {
+            .None => break,
+            .Some(f) => {
+                let flag = bit(f.key_str()?)
+                if flag == 0 || (seen & flag) != 0 { return INVALID }
+                seen = seen | flag
+            },
+        }
+    }
+    if !c.at_end() { return INVALID }
+    if seen == 7 {
+        let q = std.json.decode_bytes<Query>(raw)?
+        if q.op != "key" || q.mode != "exact" || q.text.len() == 0 || q.text.len() > 4096 { return INVALID }
+        let w = std.json.Writer.with_capacity(128)
+        w.begin_object()
+        w.field_str("key", q.text)
+        w.end_object()
+        return w.finish()
+    }
+    if seen != 8191 { return INVALID }
+    let r = std.json.decode_bytes<Request>(raw)?
+    if r.op != "route" || r.mode != "exact" || r.text.len() == 0 || r.text.len() > 4096 { return INVALID }
+    decide(r)
+}
+
+pub fn process(raw: [u8]) -> str {
+    if raw.len == 0 || raw.len > LIMIT { return INVALID }
+    let _ = std.bytes.validate_utf8(raw) ?? return INVALID
+    parse(raw) ?? INVALID
+}
