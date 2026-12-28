@@ -63,3 +63,19 @@ The caller supplies every value, including prior spending, evidence status and t
 ## Exhaustive small-domain cross-check
 
 Run `python3 -IB exhaustive.py` after building. This second checker adds each unit separately. It visits every combination of the six numeric inputs from 0 through 5 inclusive and both values of both flags for USD. All **186,624** decisions agreed, including 109 eligible, 2,916 for review and 183,599 rejected. See [counts](exhaustive.json). The exhaustive claim applies only to that small domain. The million-row run separately probes larger values and overflow.
+
+## What is proved?
+
+The [Lean 4 proof](CheckBill.lean) shows that **for every parsed record**, a model of the checked 64-bit operations in [check_bill](rule/src/check.blood) gives exactly the same verdict and reason as an unbounded integer specification. It covers every combination of the six unsigned 64-bit numbers, USD versus other currency, and the two evidence flags. It includes overflow, one-cent differences, prior spending above the cap and equality at the cap.
+
+The model checks the product and sum for overflow before using fixed-width results. The specification calculates the total directly with natural numbers. The cap lemma proves that the guarded subtraction agrees with an unbounded spending sum. Changing the modeled rejection condition from strictly above the remaining cap to at or above it breaks the proof.
+
+This is a manual translation of the arithmetic and decision order. A reviewer still has to check the translation and the intended policy. The proof assumes the specified behavior of the Blood checked operations. It does not verify the Blood compiler, machine code, wire format, evidence source or concurrent spending. The executable tests above are separate evidence.
+
+With an existing Lean 4.19.0 binary, from the repository root run
+
+```sh
+python3 -IB money/verify_proof.py --lean /path/to/lean
+```
+
+The wrapper checks the v0.3.0 Blood source fingerprint to flag edits, runs the theorem checker, and verifies the reported dependencies of `CheckBill.equivalent` against the three standard axioms used here. A matching fingerprint detects source drift only. The theorem can also be checked directly with `lean money/CheckBill.lean` using the same compiler and its standard library.

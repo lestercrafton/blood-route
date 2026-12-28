@@ -22,6 +22,8 @@ The new rule deferred all six prior mistakes. It required repeated agreement fro
 
 **For exact numerical decisions**, the [separate USD checker](money/README.md) matched an arbitrary-precision reference in one million synthetic cases. It also passed an exhaustive check of 186,624 small inputs. It checks one line item against a supplied cap. Neither component authorizes payments or equipment controls. Use both for offline evaluation.
 
+**Further checks for v0.3.0**. [A Lean proof](money/README.md#what-is-proved) covers the mathematical model of the USD rule for all 64-bit inputs. [A separate experiment](bench/EXPERIENCE.md) shows how more reviewed examples affected 5,101 validation requests, including the break-even cost of extra human referrals.
+
 ## Quickstart
 
 Use an existing Blood 0.0.21 compiler, make and Python 3.10 or newer. The Makefile disables automatic toolchain downloads. No Python packages, API keys or running servers are required.
