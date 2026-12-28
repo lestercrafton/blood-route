@@ -1,0 +1,21 @@
+{
+  "arithmetic_input_sha256": "8bfb1fd68ea98bebab7d70c6a51420c695439c52c6033c697bc3083876209539",
+  "arithmetic_matches": {
+    "eligible/exact": 250000,
+    "reject/cap": 150000,
+    "reject/currency": 50000,
+    "reject/mismatch": 150000,
+    "reject/overflow": 150000,
+    "reject/zero": 100000,
+    "review/incomplete": 100000,
+    "review/stale": 50000
+  },
+  "arithmetic_rows": 1000000,
+  "disagreements": 0,
+  "parser_matches": {
+    "eligible/exact": 5,
+    "reject/invalid": 144
+  },
+  "parser_rows": 149,
+  "seed": 20261228
+}

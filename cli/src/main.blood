@@ -46,7 +46,7 @@ priv fn run(args: Vec<str>) -> u8 needs { std.sys.Stdio } fails { std.sys.IoErro
             return 0u8
         }
         if args[0] == "--version" {
-            send("blood-route 0.2.0")?
+            send("blood-route 0.3.0")?
             return 0u8
         }
         if args[0] == "--help" {

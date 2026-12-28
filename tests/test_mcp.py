@@ -11,6 +11,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "agensi" / "blood-route-check" / "scripts" / "route_verify.py"
+EXAMPLE = ROOT / "examples" / "consensus.json"
 PYTHON = [sys.executable, "-B", "-I"]
 META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
         "io.modelcontextprotocol/clientCapabilities": {}}
@@ -49,13 +50,61 @@ class Bridge(unittest.TestCase):
     def test_lifecycle(self):
         init, listing, ping = run(*INIT, request(1, "tools/list"), request(2, "ping"))
         self.assertEqual(init["result"]["protocolVersion"], "2025-11-25")
+        self.assertEqual(init["result"]["serverInfo"]["version"], "0.3.0")
         tools = listing["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["route_key", "route_decide"])
+        self.assertEqual([t["name"] for t in tools], ["route_key", "route_decide", "route_consensus"])
         for tool in tools:
             self.assertTrue(tool["annotations"]["readOnlyHint"])
             self.assertFalse(tool["annotations"]["openWorldHint"])
             self.assertFalse(tool["inputSchema"]["additionalProperties"])
         self.assertEqual(ping["result"], {})
+
+    def test_consensus_example(self):
+        sample = json.loads(EXAMPLE.read_bytes())
+        expected = json.loads(subprocess.check_output([*PYTHON, ROOT / "pilot.py", EXAMPLE], timeout=10))
+        _, legacy, modern = run(*INIT, call(1, sample, "route_consensus"),
+                                request(2, "tools/call", name="route_consensus",
+                                        arguments=sample, _meta=META))
+        for response in [legacy, modern]:
+            result = response["result"]
+            self.assertFalse(result["isError"])
+            self.assertEqual(result["structuredContent"], expected)
+            self.assertEqual(json.loads(result["content"][0]["text"]), expected)
+        self.assertTrue(expected["advisory"])
+        self.assertEqual(expected["policy"], "blood-route/0.3.0")
+        rows = expected["decisions"]
+        self.assertEqual([r["route"] for r in rows],
+                         ["local", "model", "fetch", "human", "model", "human"])
+        self.assertEqual(rows[0]["label"], "order_status")
+        self.assertTrue(all(r["label"] == "" and "evidence" not in r for r in rows[1:]))
+
+    def test_consensus_limits_and_recovery(self):
+        sample = json.loads(EXAMPLE.read_bytes())
+        query = sample["queries"][0]
+        eight = [query | {"id": str(i)} for i in range(8)]
+        reviewed = [["é" * 128, "label"]] + [[str(i), "sample"] for i in range(127)]
+        bad = [sample | {"path": "/tmp/example"}, sample | {"mode": "phrase"},
+               sample | {"reviewed": reviewed + [["extra", "pair"]]},
+               sample | {"reviewed": [["é" * 129, "label"]]},
+               sample | {"reviewed": [["text", "é" * 129]]},
+               sample | {"reviewed": [["text"]]}, sample | {"reviewed": [query]},
+               sample | {"queries": eight + [query]}, sample | {"queries": []},
+               sample | {"queries": [query, query]}]
+        for change in [{"text": "é" * 129}, {"scope": "different"}, {"stalls": True},
+                       {"needs_human": 0}, {"id": ""}, {"id": "a" * 129}, {"path": "/tmp/x"}]:
+            bad.append(sample | {"queries": [query | change]})
+        maximum = sample | {"reviewed": reviewed, "queries": eight}
+        oversized = sample | {"reviewed": [["x" * 256, "y" * 256]] * 128}
+        _, *errors, too_big, good = run(*INIT, *(call(i, data, "route_consensus")
+                                                for i, data in enumerate(bad, 1)),
+                                        call(90, oversized, "route_consensus"),
+                                        call(91, maximum, "route_consensus"))
+        self.assertEqual(len(errors), len(bad))
+        for row in errors:
+            self.assertTrue(row["result"]["isError"])
+            self.assertNotIn("structuredContent", row["result"])
+        self.assertEqual(too_big["error"]["code"], -32600)
+        self.assertEqual(len(good["result"]["structuredContent"]["decisions"]), 8)
 
     def test_discover_and_stateless_request(self):
         bad, discovery, wrong, key = run(

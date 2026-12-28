@@ -46,3 +46,10 @@ test "normalization is idempotent" (seed: u64) {
     assert p == key_for(p, "phrase")
     assert p.len() <= text.len()
 }
+
+test "consensus needs two different whole words" {
+    assert contains_pair("a missing card","card missing")
+    assert !contains_pair("a missing postcard","card missing")
+    assert !contains_pair("a missing card","card card")
+    assert !contains_pair("a missing card","a missing card")
+}

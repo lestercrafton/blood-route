@@ -1,0 +1,79 @@
+namespace rule
+
+pub const LIMIT: u64 = 4096
+pub const INVALID: str = "{\"decision\":\"reject\",\"reason\":\"invalid\"}"
+
+@derive(std.Json)
+priv struct Invoice {
+    currency: str
+    unit_cents: u64
+    quantity: u64
+    fee_cents: u64
+    claimed_cents: u64
+    spent_cents: u64
+    cap_cents: u64
+    fresh: bool
+    complete: bool
+}
+
+priv fn reject(reason: str) -> str {
+    "{\"decision\":\"reject\",\"reason\":\"${reason}\"}"
+}
+
+// Pure arithmetic on one proposed line and one snapshot. No execution authority.
+priv fn check_bill(x: Invoice) -> str {
+    if x.currency != "USD" { return reject("currency") }
+    if x.quantity == 0 || x.unit_cents == 0 { return reject("zero") }
+    let base = x.unit_cents.checked_mul(x.quantity) ?? return reject("overflow")
+    let total = base.checked_add(x.fee_cents) ?? return reject("overflow")
+    if total != x.claimed_cents { return reject("mismatch") }
+    if !x.complete { return "{\"decision\":\"review\",\"reason\":\"incomplete\"}" }
+    if !x.fresh { return "{\"decision\":\"review\",\"reason\":\"stale\"}" }
+    // Avoid forming spent + total. The cap comparison remains exact near u64::MAX.
+    if x.spent_cents > x.cap_cents || total > x.cap_cents - x.spent_cents {
+        return reject("cap")
+    }
+    "{\"decision\":\"eligible\",\"reason\":\"exact\"}"
+}
+
+priv fn bit(name: str) -> u64 {
+    match name {
+        "currency" => 1, "unit_cents" => 2, "quantity" => 4, "fee_cents" => 8,
+        "claimed_cents" => 16, "spent_cents" => 32, "cap_cents" => 64,
+        "fresh" => 128, "complete" => 256, _ => 0,
+    }
+}
+
+priv fn parse(raw: [u8]) -> str fails { std.json.Bad } {
+    let c = std.json.Cursor.new(raw)
+    let seen: u64 = 0
+    loop {
+        match c.next_field()? {
+            .None => break,
+            .Some(f) => {
+                let flag = bit(f.key_str()?)
+                if flag == 0 || (seen & flag) != 0 { return INVALID }
+                if flag >= 2 && flag <= 64 {
+                    let _ = f.value.as_u64()?
+                }
+                seen = seen | flag
+            },
+        }
+    }
+    if seen != 511 || !c.at_end() { return INVALID }
+    let x = std.json.decode_bytes<Invoice>(raw)?
+    check_bill(x)
+}
+
+pub fn check_line(raw: [u8]) -> str {
+    if raw.len == 0 || raw.len > LIMIT { return INVALID }
+    // One flat, unescaped ASCII object. Reject nested containers before decoding.
+    let starts: u64 = 0
+    for i in 0u64..raw.len {
+        let b = raw[i]
+        if b > 126 || b == 92 || b == 91 || b == 93 { return INVALID }
+        if b == 123 { starts = starts + 1 }
+    }
+    if starts != 1 { return INVALID }
+    parse(raw) ?? INVALID
+}

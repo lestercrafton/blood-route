@@ -9,9 +9,16 @@ import time
 from collections import deque
 from pathlib import Path
 
-CLI = Path(__file__).resolve().parent / "cli" / "blood-route"
+ROOT = Path(__file__).resolve().parent
+# In isolated mode the script directory is omitted. Import only from this
+# installation and Python's isolated search path, never a caller-supplied path.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT))
+import pilot
+
+CLI = ROOT / "cli" / "blood-route"
 LIMIT = 65_536
-INFO = {"name": "blood-route", "version": "0.2.0"}
+INFO = {"name": "blood-route", "version": "0.3.0"}
 CAPABILITIES = {"tools": {"listChanged": False}}
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26")
 MODERN = "2026-07-28"
@@ -44,9 +51,30 @@ DECIDE = {
     "stalls": {"type": "integer", "minimum": 0, "maximum": 1_000_000,
                "description": "Consecutive steps without progress."},
 }
+QUERY = {
+    "id": string(128, "Unique opaque query ID.", True),
+    "text": string(256, "Redacted text to classify.", True),
+    **{key: DECIDE[key] for key in ("scope", "fresh", "needs_human", "missing", "stalls")},
+}
+CONSENSUS = {
+    "scope": DECIDE["scope"],
+    "mode": {"type": "string", "enum": ["consensus"]},
+    "reviewed": {
+        "type": "array", "maxItems": 128,
+        "description": "Independently reviewed [text, label] pairs for one scope.",
+        "items": {"type": "array", "minItems": 2, "maxItems": 2,
+                  "items": string(256, "Reviewed text or intent label.", True)},
+    },
+    "queries": {
+        "type": "array", "minItems": 1, "maxItems": 8,
+        "items": {"type": "object", "properties": QUERY, "required": list(QUERY),
+                  "additionalProperties": False},
+    },
+}
 SPECS = {
     "route_key": ("key", KEY, "Compute an exact or folded lookup key. The key may contain the original text."),
     "route_decide": ("route", DECIDE, "Check one candidate for read-only intent reuse. Returns a suggestion only. No lookup, model call or approval occurs."),
+    "route_consensus": ("consensus", CONSENSUS, "Compare up to eight redacted queries with up to 128 reviewed pairs in one scope. Returns advisory decisions. No external lookup, model call or approval occurs."),
 }
 TOOLS = [
     {"name": name, "description": description, "annotations": ANNOTATIONS,
@@ -82,33 +110,45 @@ def encode(obj):
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
+def valid_value(value, spec):
+    if "enum" in spec:
+        return value in spec["enum"]
+    kind = spec["type"]
+    if kind == "string":
+        return type(value) is str and spec["minLength"] <= len(value.encode()) <= spec["maxLength"]
+    if kind == "boolean":
+        return type(value) is bool
+    if kind == "integer":
+        return type(value) is int and spec["minimum"] <= value <= spec["maximum"]
+    if kind == "array":
+        return (type(value) is list and spec.get("minItems", 0) <= len(value) <= spec["maxItems"]
+                and all(valid_value(item, spec["items"]) for item in value))
+    return kind == "object" and valid(value, spec["properties"])
+
+
 def valid(args, schema):
-    if type(args) is not dict or args.keys() != schema.keys():
-        return False
-    for key, spec in schema.items():
-        value = args[key]
-        if "enum" in spec:
-            if value not in spec["enum"]:
-                return False
-        elif spec["type"] == "string":
-            if type(value) is not str or not spec["minLength"] <= len(value.encode()) <= spec["maxLength"]:
-                return False
-        elif spec["type"] == "boolean":
-            if type(value) is not bool:
-                return False
-        elif type(value) is not int or not spec["minimum"] <= value <= spec["maximum"]:
-            return False
-    return True
+    return (type(args) is dict and args.keys() == schema.keys()
+            and all(valid_value(args[key], spec) for key, spec in schema.items()))
 
 
 def failure(message):
     return {"content": [{"type": "text", "text": message}], "isError": True}
 
 
+def success(result):
+    return {"content": [{"type": "text", "text": encode(result).decode()}],
+            "structuredContent": result, "isError": False}
+
+
 def invoke(name, args):
     op, schema, _ = SPECS[name]
     if not valid(args, schema):
         return failure("Invalid arguments. Check required fields, types and UTF-8 byte limits.")
+    if op == "consensus":
+        try:
+            return success(pilot.run(args))
+        except (ValueError, RecursionError, OSError, subprocess.SubprocessError):
+            return failure("Could not verify the batch. Check IDs, scope, inputs and the local build.")
     try:
         proc = subprocess.run(
             [str(CLI)], input=encode({"op": op, **args}) + b"\n",
@@ -125,8 +165,7 @@ def invoke(name, args):
             return failure("Unexpected router output.")
     except (OSError, ValueError, RecursionError, subprocess.TimeoutExpired):
         return failure("Could not run the local router. Check the local build.")
-    return {"content": [{"type": "text", "text": encode(result).decode()}],
-            "structuredContent": result, "isError": False}
+    return success(result)
 
 
 def error(req_id, code, message, **data):

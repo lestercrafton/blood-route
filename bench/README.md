@@ -1,4 +1,6 @@
-# Intent routing benchmark
+# Intent routing benchmark · v0.1 and v0.2
+
+[Read the v0.3 comparison](CONSENSUS.md) for the four-corpus results, including the new routes for the six errors below.
 
 A four-word rule suggested a local label for **427 of 8,580** held-out queries. Of those suggestions, **421 were correct and six were wrong**. The remaining 8,153 went to the model queue. No model was called. No money or energy savings were measured. A local label is a suggestion for a queue. It never authorizes an action.
 

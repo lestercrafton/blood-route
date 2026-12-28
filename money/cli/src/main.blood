@@ -1,0 +1,45 @@
+namespace money_cli
+
+priv fn send(msg: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let out = std.bytes.Bytes.with_capacity(msg.len() + 1)
+    out.push_str(msg)
+    out.push_byte(10)
+    std.sys.Stdio.write_out(out)?
+}
+
+// One result per physical input line. Discard an oversized line through its LF.
+priv fn stream() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let chunk = std.bytes.Bytes.with_capacity(8192)
+    let line = std.bytes.Bytes.with_capacity(rule.LIMIT)
+    let drop = false
+    loop {
+        chunk.clear()
+        let n = std.sys.Stdio.read_in(mut chunk)?
+        if n == 0 { break }
+        let pos: u64 = 0
+        let buf = chunk.view_of()
+        while pos < n {
+            let stop = std.bytes.find_byte(buf, pos, n, 10)
+            if line.len() + (stop - pos) > rule.LIMIT { drop = true }
+            if !drop { line.push_bytes(buf[pos..stop]) }
+            if stop < n {
+                if drop { send(rule.INVALID)? } else { send(rule.check_line(line.view_of()))? }
+                line.clear()
+                drop = false
+            }
+            pos = stop + 1
+        }
+    }
+    if drop { send(rule.INVALID)? }
+    else if !line.is_empty() { send(rule.check_line(line.view_of()))? }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    try { stream()? } catch {
+        e => {
+            std.sys.Stdio.eprintln("check-money I/O failed: $e")
+            return 2u8
+        },
+    }
+    0u8
+}

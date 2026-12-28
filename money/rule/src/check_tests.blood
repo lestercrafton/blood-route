@@ -1,0 +1,70 @@
+namespace rule
+
+priv fn row() -> Invoice {
+    Invoice {
+        currency: "USD", unit_cents: 99, quantity: 2, fee_cents: 1,
+        claimed_cents: 199, spent_cents: 301, cap_cents: 500,
+        complete: true, fresh: true
+    }
+}
+
+test "exact cap and one cent over" {
+    let x = row()
+    assert check_bill(x) == "{\"decision\":\"eligible\",\"reason\":\"exact\"}"
+    x.spent_cents = 302
+    assert check_bill(x) == reject("cap")
+    x.spent_cents = 501
+    assert check_bill(x) == reject("cap")
+}
+
+test "invoice and currency precede evidence checks" {
+    let x = row()
+    x.complete = false
+    x.fresh = false
+    assert check_bill(x) == "{\"decision\":\"review\",\"reason\":\"incomplete\"}"
+    x.complete = true
+    assert check_bill(x) == "{\"decision\":\"review\",\"reason\":\"stale\"}"
+    x.claimed_cents = 198
+    assert check_bill(x) == reject("mismatch")
+    x.quantity = 0
+    assert check_bill(x) == reject("zero")
+    x.currency = "EUR"
+    assert check_bill(x) == reject("currency")
+}
+
+test "overflow in product fee or consumption" {
+    let x = row()
+    x.unit_cents = 18446744073709551615
+    assert check_bill(x) == reject("overflow")
+    x.quantity = 1
+    assert check_bill(x) == reject("overflow")
+    x.fee_cents = 0
+    x.cap_cents = 18446744073709551615
+    x.claimed_cents = 18446744073709551615
+    x.spent_cents = 0
+    assert check_bill(x) == "{\"decision\":\"eligible\",\"reason\":\"exact\"}"
+    x.spent_cents = 1
+    assert check_bill(x) == reject("cap")
+}
+
+test "object boundaries" {
+    assert check_line("{}") == INVALID
+    assert check_line("{\"currency\":\"USD\",\"currency\":\"USD\"}") == INVALID
+    assert check_line("{\"currency\":\"USD\",\"unit_cents\":99,\"quantity\":2,\"fee_cents\":1,\"claimed_cents\":199,\"spent_cents\":301,\"cap_cents\":500,\"fresh\":true,\"complete\":true}") == "{\"decision\":\"eligible\",\"reason\":\"exact\"}"
+}
+
+test "one cent difference changes eligibility" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let x = row()
+    x.unit_cents = 1 + t.pick(1000000)
+    x.quantity = 1 + t.pick(100000)
+    x.fee_cents = t.pick(10000)
+    x.spent_cents = t.pick(1000000000)
+    x.claimed_cents = x.quantity * x.unit_cents + x.fee_cents
+    x.cap_cents = x.spent_cents + x.claimed_cents
+    assert check_bill(x) == "{\"decision\":\"eligible\",\"reason\":\"exact\"}"
+    x.cap_cents = x.cap_cents - 1
+    assert check_bill(x) == reject("cap")
+    x.claimed_cents = x.claimed_cents - 1
+    assert check_bill(x) == reject("mismatch")
+}

@@ -9,6 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from intent import build_index, lookup, normalize
+from consensus import Consensus
 
 def require(ok, message):
     if not ok:
@@ -41,7 +42,7 @@ def validate(bundle):
     check_text(bundle["scope"], 256)
     require(type(bundle["reviewed"]) is list and len(bundle["reviewed"]) <= 50000, "bad training list")
     require(type(bundle["queries"]) is list and 1 <= len(bundle["queries"]) <= 1000, "expected 1..1000 queries")
-    require(bundle["mode"] in ("exact","fold","phrase"), "bad mode")
+    require(bundle["mode"] in ("exact","fold","phrase","consensus"), "bad mode")
     seen = set()
     for row in bundle["reviewed"]:
         require(type(row) is list and len(row) == 2, "bad training pair")
@@ -76,6 +77,16 @@ def reproduce(r, mode):
         (r["scope"] != r["saved_scope"], "model", "scope")]:
         if condition:
             return dict(route=dst, reason=why, label="")
+    if mode=="consensus":
+        ok = (r["support"]>=10 and r["least"]>=2 and r["votes"]>=5
+              and r["votes"]*5>=4*r["total"] and r["word_gap"]>=100000
+              and r["mixed_gap"]>=100000 and r["label"]!="oos")
+        if not ok:
+            return dict(route="model",reason="weak",label="")
+        tokens = set(normalize(r["text"],"phrase").split())
+        pair = set(r["example"].split())
+        require(len(pair)==2 and pair<=tokens and r["label"], "invalid pair")
+        return dict(route="local",reason="match",label=r["label"])
     key, ex = normalize(r["text"], mode), r["example"]
     hit = (len(ex.split()) == 4 and f" {ex} " in f" {key} ") if mode == "phrase" else ex == key
     require(hit and r["label"], "inconsistent candidate")
@@ -84,22 +95,29 @@ def reproduce(r, mode):
 def run(bundle):
     validate(bundle)
     mode = bundle["mode"]
-    index = build_index(bundle["reviewed"], mode)
+    strict = mode=="consensus"
+    index = Consensus(bundle["reviewed"]) if strict else build_index(bundle["reviewed"], mode)
     queries = bundle["queries"]
     keys = blood([dict(op="key", mode=mode, text=q["text"]) for q in queries])
     requests = []
     for q, key in zip(queries, keys):
-        require(key["key"] == normalize(q["text"], mode), "normalization disagreed")
+        require(key["key"] == normalize(q["text"], "phrase" if strict else mode), "normalization disagreed")
         fields = {k:v for k,v in q.items() if k != "id"}
+        candidate = index.evidence(key["key"]) if strict else lookup(index, key["key"], mode)
         requests.append(dict(op="route", mode=mode, saved_scope=bundle["scope"],
-                             **fields, **lookup(index, key["key"], mode)))
+                             **fields, **candidate))
     reports = []
     for q, request, result in zip(queries, requests, blood(requests)):
         require(result == reproduce(request, mode), "reference decision disagreed")
         # Never include raw query text or a candidate from a deferred request.
-        support = index[request["example"]][1] if result["route"] == "local" else 0
-        reports.append(dict(id=q["id"], support=support, **result))
-    return {"policy":"blood-route/0.2.0","mode":mode,"input_sha256":digest(bundle),
+        support = 0
+        if result["route"] == "local":
+            support = request["support"] if strict else index[request["example"]][1]
+        report = dict(id=q["id"], support=support, **result)
+        if strict and result["route"]=="local":
+            report["evidence"] = {k:request[k] for k in ("least","votes","total","word_gap","mixed_gap")}
+        reports.append(report)
+    return {"policy":"blood-route/0.3.0" if strict else "blood-route/0.2.0","mode":mode,"input_sha256":digest(bundle),
             "advisory":True,"decisions":reports}
 
 def main():

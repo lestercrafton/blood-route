@@ -19,6 +19,7 @@ test: build
 	blood test --release --seeds 256
 	python3 -IB tests/check_caps.py
 	python3 -IB tests/test_route.py
+	python3 -IB tests/test_consensus.py
 	python3 -IB tests/test_mcp.py
 	python3 -IB bench/test_index.py
 	python3 -IB pilot.py examples/orders.json --verify examples/receipt.json
@@ -29,3 +30,13 @@ DATA ?= bench/data
 recount: build
 	python3 -IB bench/run.py --check bench/results.json --data "$(DATA)"
 	python3 -IB bench/curve.py --check bench/curve.json --data "$(DATA)"
+
+.PHONY: consensus money
+NEW_DATA ?= ../blood-route-data
+consensus: build
+	python3 -IB bench/consensus_eval.py --data "$(DATA)" --new-data "$(NEW_DATA)" --check bench/consensus-results.json
+	python3 -IB bench/transitions.py --data "$(DATA)" --check bench/transitions.json
+
+money:
+	$(MAKE) -C money all
+	python3 -IB money/exhaustive.py

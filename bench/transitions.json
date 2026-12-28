@@ -1,0 +1,75 @@
+[
+  {
+    "dataset": "clinc150",
+    "changes": {
+      "local to human": 57,
+      "local to local": 45,
+      "local to model": 211,
+      "model to human": 566,
+      "model to local": 243,
+      "model to model": 4378
+    },
+    "previous_errors": [
+      {
+        "row": 988,
+        "truth": "timezone",
+        "prior": "time",
+        "new_route": "model",
+        "reason": "unreviewed",
+        "proposed": ""
+      },
+      {
+        "row": 1022,
+        "truth": "transactions",
+        "prior": "spending_history",
+        "new_route": "human",
+        "reason": "conflict",
+        "proposed": ""
+      },
+      {
+        "row": 2922,
+        "truth": "account_blocked",
+        "prior": "freeze_account",
+        "new_route": "human",
+        "reason": "conflict",
+        "proposed": ""
+      },
+      {
+        "row": 3065,
+        "truth": "ingredients_list",
+        "prior": "recipe",
+        "new_route": "model",
+        "reason": "unreviewed",
+        "proposed": ""
+      },
+      {
+        "row": 3905,
+        "truth": "redeem_rewards",
+        "prior": "international_fees",
+        "new_route": "human",
+        "reason": "conflict",
+        "proposed": ""
+      },
+      {
+        "row": 4535,
+        "truth": "oos",
+        "prior": "traffic",
+        "new_route": "model",
+        "reason": "unreviewed",
+        "proposed": ""
+      }
+    ]
+  },
+  {
+    "dataset": "banking77",
+    "changes": {
+      "local to human": 15,
+      "local to local": 19,
+      "local to model": 80,
+      "model to human": 255,
+      "model to local": 123,
+      "model to model": 2588
+    },
+    "previous_errors": []
+  }
+]

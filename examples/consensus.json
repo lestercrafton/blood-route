@@ -1,0 +1,146 @@
+{
+  "scope": "demo:orders:reader:v1",
+  "mode": "consensus",
+  "reviewed": [
+    [
+      "Please check the status of my order?",
+      "order_status"
+    ],
+    [
+      "Who can verify the status of my order?",
+      "order_status"
+    ],
+    [
+      "Can someone find the status of my order?",
+      "order_status"
+    ],
+    [
+      "What is the status of my order?",
+      "order_status"
+    ],
+    [
+      "Could I see the status of my order?",
+      "order_status"
+    ],
+    [
+      "Where can I check the status of my order?",
+      "order_status"
+    ],
+    [
+      "How do I get the status of my order?",
+      "order_status"
+    ],
+    [
+      "Can you show me the status of my order?",
+      "order_status"
+    ],
+    [
+      "Why is there no update to the status of my order?",
+      "order_status"
+    ],
+    [
+      "How can I track the status of my order?",
+      "order_status"
+    ],
+    [
+      "Please share the status of my order?",
+      "order_status"
+    ],
+    [
+      "I need to know the status of my order?",
+      "order_status"
+    ],
+    [
+      "May I confirm the status of my order?",
+      "order_status"
+    ],
+    [
+      "Where do I look for the status of my order?",
+      "order_status"
+    ],
+    [
+      "Can the store see the status of my order?",
+      "order_status"
+    ],
+    [
+      "Could I check my order status?",
+      "order_status"
+    ],
+    [
+      "How can I check my order status?",
+      "order_status"
+    ],
+    [
+      "Where can I check my order status?",
+      "order_status"
+    ],
+    [
+      "Is my order ready today?",
+      "pickup"
+    ],
+    [
+      "Check the time for pickup",
+      "pickup"
+    ],
+    [
+      "Do you sell gift cards?",
+      "sales"
+    ]
+  ],
+  "queries": [
+    {
+      "id": "demo-1",
+      "text": "Can I check my order status?",
+      "scope": "demo:orders:reader:v1",
+      "stalls": 0,
+      "needs_human": false,
+      "fresh": true,
+      "missing": false
+    },
+    {
+      "id": "demo-2",
+      "text": "Do you offer gift cards?",
+      "scope": "demo:orders:reader:v1",
+      "stalls": 0,
+      "needs_human": false,
+      "fresh": true,
+      "missing": false
+    },
+    {
+      "id": "demo-3",
+      "text": "Can I check my order status?",
+      "scope": "demo:orders:reader:v1",
+      "stalls": 0,
+      "needs_human": false,
+      "fresh": true,
+      "missing": true
+    },
+    {
+      "id": "demo-4",
+      "text": "Can I check my order status?",
+      "scope": "demo:orders:reader:v1",
+      "stalls": 0,
+      "needs_human": true,
+      "fresh": true,
+      "missing": false
+    },
+    {
+      "id": "demo-5",
+      "text": "Can I check my order status?",
+      "scope": "demo:orders:reader:v1",
+      "stalls": 0,
+      "needs_human": false,
+      "fresh": false,
+      "missing": false
+    },
+    {
+      "id": "demo-6",
+      "text": "Can I check my order status?",
+      "scope": "demo:orders:reader:v1",
+      "stalls": 3,
+      "needs_human": false,
+      "fresh": true,
+      "missing": false
+    }
+  ]
+}

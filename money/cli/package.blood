@@ -1,0 +1,9 @@
+Package {
+    name: "money_cli"
+    version: "0.1.0"
+    entry: "money_cli.main"
+    caps: [.Stdio]
+    deps: [
+        Dep { name: "rule", source: .Path { path: "../rule" }, caps: [] }
+    ]
+}
