@@ -8,3 +8,41 @@ test "invalid object" {
 test "identity" {
     assert process("{\"op\":\"key\",\"mode\":\"exact\",\"text\":\"ABC?\"}") == "{\"key\":\"ABC?\"}"
 }
+
+test "fold is stable" {
+    let key = key_for("  Check\t THIS ... !?  ", "fold")
+    assert key == "check this"
+    assert key_for(key, "fold") == key
+    assert key_for("München", "fold") == "münchen"
+}
+
+test "phrase respects both word boundaries" {
+    let q = key_for("How's the status of my order?", "phrase")
+    assert q == "how s the status of my order"
+    assert contains_four(q, "status of my order")
+    assert !contains_four(q, "tatus of my order")
+    assert !contains_four(q, "status of my orde")
+    assert !contains_four(q, "of my order")
+}
+
+test "reject unpaired surrogates" {
+    assert !paired("\\uD800")
+    assert !paired("\\udfff")
+    assert paired("\\uD801\\udc01")
+    assert paired("\\\\uD800")
+}
+
+test "normalization is idempotent" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let b = std.bytes.Bytes.with_capacity(64)
+    for i in 0u64..64u64 {
+        let _ = i
+        b.push_byte(t.pick(128).to_u8())
+    }
+    let text = b.to_str()?
+    let f = key_for(text, "fold")
+    let p = key_for(text, "phrase")
+    assert f == key_for(f, "fold")
+    assert p == key_for(p, "phrase")
+    assert p.len() <= text.len()
+}

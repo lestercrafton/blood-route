@@ -1,0 +1,88 @@
+namespace core
+
+priv fn whitespace(b: u8) -> bool {
+    b == 32 || b == 9 || b == 13 || b == 10
+}
+
+priv fn lower(b: u8) -> u8 {
+    if b >= 65 && b <= 90 { b + 32 } else { b }
+}
+
+priv fn word(b: u8) -> bool {
+    (b >= 97 && b <= 122) || (b >= 48 && b <= 57)
+}
+
+// Deliberately limited to ASCII. In fold mode other UTF-8 bytes are kept.
+fn key_for(text: str, mode: str) -> str {
+    if mode == "exact" { return text.clone() }
+    let phrase = mode == "phrase"
+    if !phrase && mode != "fold" { return "" }
+    let buf = std.bytes.of_str(text)
+    let stop = text.len()
+    if !phrase {
+        while stop > 0 {
+            let b = buf[stop - 1]
+            if !whitespace(b) && b != 33 && b != 46 && b != 63 { break }
+            stop = stop - 1
+        }
+    }
+    let out = std.bytes.Bytes.with_capacity(stop)
+    let between = false
+    for i in 0u64..stop {
+        let b = lower(buf[i])
+        let sep = if phrase { !word(b) } else { whitespace(b) }
+        if sep {
+            between = !out.is_empty()
+        } else {
+            if between { out.push_byte(32) }
+            out.push_byte(b)
+            between = false
+        }
+    }
+    std.bytes.Bytes.into_str(move out) ?? ""
+}
+
+// Candidate selection belongs to the index. Independently enforce boundaries
+// so e.g. "how is my order" cannot match "how is my ordering".
+fn contains_four(key: str, phrase: str) -> bool {
+    if phrase.len() == 0 || key.len() < phrase.len() { return false }
+    let buf = std.bytes.of_str(phrase)
+    let spaces: u64 = 0
+    for i in 0u64..phrase.len() {
+        if buf[i] == 32 { spaces = spaces + 1 }
+    }
+    if spaces != 3 { return false }
+    let haystack = " ${key} "
+    let needle = " ${phrase} "
+    std.bytes.find(haystack, 0, haystack.len(), needle) < haystack.len()
+}
+
+// The 0.0.21 decoder replaces lone UTF-16 escapes with U+FFFD. Reject those
+// before decoding so an invalid input cannot borrow another utterance's key.
+// Check only the prefix here. The JSON parser validates all four hex digits.
+priv fn surrogate_kind(raw: [u8], i: u64) -> u8 {
+    if i + 6 > raw.len || raw[i] != 92 || raw[i + 1] != 117 || lower(raw[i + 2]) != 100 {
+        return 0
+    }
+    let b = lower(raw[i + 3])
+    if b == 56 || b == 57 || b == 97 || b == 98 { return 1 }
+    if b >= 99 && b <= 102 { return 2 }
+    0
+}
+
+fn paired(raw: [u8]) -> bool {
+    let i: u64 = 0
+    while i < raw.len {
+        i = std.bytes.find_byte(raw, i, raw.len, 92)
+        if i == raw.len { break }
+        let kind = surrogate_kind(raw, i)
+        if kind == 2 { return false }
+        if kind == 1 {
+            if surrogate_kind(raw, i + 6) != 2 { return false }
+            i = i + 12
+        } else {
+            i = i + 2
+        }
+    }
+    true
+}

@@ -1,0 +1,13 @@
+{
+  "name": "blood-route",
+  "displayName": "Blood Route",
+  "version": "0.2.0",
+  "description": "Check a proposed read-only classification against one reviewed example. Flag stale evidence, conflicting labels and stalled work before calling a model.",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/lestercrafton/blood-route",
+  "suggestedPrompts": [
+    "Compare the exact and folded keys for a fictional support request.",
+    "Use route_decide on a synthetic example. What changes if the recorded label has expired?",
+    "Check whether three stalled steps require human review even when a label matches."
+  ]
+}

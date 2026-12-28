@@ -1,0 +1,53 @@
+name: Publish Blood Route to the MCP Registry
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'lestercrafton/blood-route' &&
+      (github.ref == 'refs/tags/v0.2.0' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate the released manifest, publish via GitHub OIDC and confirm the record
+        shell: bash
+        run: |
+          set -euo pipefail
+          registry='https://registry.modelcontextprotocol.io'
+          record="$registry/v0.1/servers/io.github.lestercrafton%2Fblood-route/versions/0.2.0"
+          curl -fsS --retry 3 --retry-all-errors --max-time 20 \
+            https://raw.githubusercontent.com/lestercrafton/blood-route/v0.2.0/server.json > server.json
+          jq -e '.name == "io.github.lestercrafton/blood-route" and .version == "0.2.0"
+            and .repository.url == "https://github.com/lestercrafton/blood-route"' server.json >/dev/null
+          curl -fsS --max-time 20 --json @server.json "$registry/v0.1/validate" | jq -e '.valid == true'
+          verify() {
+            jq -e --slurpfile source server.json '
+              .server == $source[0] and
+              ._meta["io.modelcontextprotocol.registry/official"].status == "active"' record.json
+          }
+          status=$(curl -sS --max-time 20 -o record.json -w '%{http_code}' "$record")
+          if [[ "$status" == 200 ]]; then
+            verify
+            echo "Identical active release already present."
+            exit 0
+          fi
+          [[ "$status" == 404 ]] || { echo "Unexpected registry status $status"; exit 1; }
+          oidc=$(curl -fsS --max-time 20 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            --get --data-urlencode "audience=$registry" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er '.value | strings | select(length > 0)')
+          echo "::add-mask::$oidc"
+          token=$(printf '%s' "$oidc" | jq -Rs '{oidc_token:.}' | curl -fsS --max-time 20 \
+            --json @- "$registry/v0.1/auth/github-oidc" | jq -er '.registry_token | strings | select(length > 0)')
+          echo "::add-mask::$token"
+          curl -fsS --max-time 30 -H "Authorization: Bearer $token" --json @server.json \
+            "$registry/v0.1/publish" | jq -e '.server.name == "io.github.lestercrafton/blood-route" and .server.version == "0.2.0"'
+          unset token oidc
+          curl -fsS --retry 4 --retry-all-errors --max-time 15 -o record.json "$record"
+          verify
+          echo "$record"

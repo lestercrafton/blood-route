@@ -1,0 +1,50 @@
+{
+  "policy": "blood-route/0.2.0",
+  "mode": "phrase",
+  "input_sha256": "0eae1dccd5889fdfe724ecc20aea7887b93572f465e4fa4b441b973f5bd7862e",
+  "advisory": true,
+  "decisions": [
+    {
+      "id": "demo-1",
+      "support": 15,
+      "route": "local",
+      "reason": "match",
+      "label": "order_status"
+    },
+    {
+      "id": "demo-2",
+      "support": 0,
+      "route": "model",
+      "reason": "unreviewed",
+      "label": ""
+    },
+    {
+      "id": "demo-3",
+      "support": 0,
+      "route": "fetch",
+      "reason": "missing",
+      "label": ""
+    },
+    {
+      "id": "demo-4",
+      "support": 0,
+      "route": "human",
+      "reason": "required",
+      "label": ""
+    },
+    {
+      "id": "demo-5",
+      "support": 0,
+      "route": "model",
+      "reason": "stale",
+      "label": ""
+    },
+    {
+      "id": "demo-6",
+      "support": 0,
+      "route": "human",
+      "reason": "stalled",
+      "label": ""
+    }
+  ]
+}

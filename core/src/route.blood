@@ -43,6 +43,9 @@ priv fn decide(r: Request) -> str {
         || r.label.len() > 256 || r.example.len() > 4096 || r.stalls > 1000000 {
         return INVALID
     }
+    let query = key_for(r.text, r.mode)
+    let candidate = key_for(r.example, r.mode)
+    if query.len() == 0 || (candidate.len() == 0 && r.example.len() > 0) { return INVALID }
     if r.needs_human { return reply("human", "required", "") }
     if r.stalls >= 3 { return reply("human", "stalled", "") }
     if r.missing { return reply("fetch", "missing", "") }
@@ -50,7 +53,8 @@ priv fn decide(r: Request) -> str {
     if !r.reviewed { return reply("model", "unreviewed", "") }
     if !r.fresh { return reply("model", "stale", "") }
     if r.scope != r.saved_scope { return reply("model", "scope", "") }
-    if r.example.len() == 0 || r.label.len() == 0 || r.text != r.example {
+    let hit = if r.mode == "phrase" { contains_four(query, candidate) } else { query == candidate }
+    if r.example.len() == 0 || r.label.len() == 0 || !hit {
         return reply("model", "miss", "")
     }
     reply("local", "match", r.label)
@@ -83,21 +87,24 @@ priv fn parse(raw: [u8]) -> str fails { std.json.Bad } {
     if !c.at_end() { return INVALID }
     if seen == 7 {
         let q = std.json.decode_bytes<Query>(raw)?
-        if q.op != "key" || q.mode != "exact" || q.text.len() == 0 || q.text.len() > 4096 { return INVALID }
+        if q.op != "key" || q.text.len() == 0 || q.text.len() > 4096 { return INVALID }
+        let key = key_for(q.text, q.mode)
+        if key.len() == 0 { return INVALID }
         let w = std.json.Writer.with_capacity(128)
         w.begin_object()
-        w.field_str("key", q.text)
+        w.field_str("key", key)
         w.end_object()
         return w.finish()
     }
     if seen != 8191 { return INVALID }
     let r = std.json.decode_bytes<Request>(raw)?
-    if r.op != "route" || r.mode != "exact" || r.text.len() == 0 || r.text.len() > 4096 { return INVALID }
+    if r.op != "route" || r.text.len() == 0 || r.text.len() > 4096 { return INVALID }
     decide(r)
 }
 
 pub fn process(raw: [u8]) -> str {
     if raw.len == 0 || raw.len > LIMIT { return INVALID }
     let _ = std.bytes.validate_utf8(raw) ?? return INVALID
+    if !paired(raw) { return INVALID }
     parse(raw) ?? INVALID
 }

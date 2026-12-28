@@ -1,0 +1,40 @@
+[
+  {
+    "dataset": "clinc150",
+    "split": "validation",
+    "mode": "exact",
+    "train": 15100,
+    "rules": 15000,
+    "queries": 3100,
+    "local": 3,
+    "correct": 1,
+    "wrong": 2,
+    "oos_queries": 100,
+    "oos_routed_locally": 0,
+    "model": 3097,
+    "human": 0,
+    "invalid": 0,
+    "coverage_pct": 0.097,
+    "local_precision_pct": 33.333,
+    "predictions_sha256": "f8b592b3604834c36c50373b886e4f11cc4df97a8486c69d84cdadff1272cb3e"
+  },
+  {
+    "dataset": "banking77",
+    "split": "validation",
+    "mode": "exact",
+    "train": 8002,
+    "rules": 8002,
+    "queries": 2001,
+    "local": 0,
+    "correct": 0,
+    "wrong": 0,
+    "oos_queries": 0,
+    "oos_routed_locally": 0,
+    "model": 2001,
+    "human": 0,
+    "invalid": 0,
+    "coverage_pct": 0.0,
+    "local_precision_pct": null,
+    "predictions_sha256": "51bc36852b061b16c21af0a65f7cf1a0b47b41b9c9e6dc128879ff2e17610f20"
+  }
+]
