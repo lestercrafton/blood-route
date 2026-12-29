@@ -1,5 +1,7 @@
 # Blood Route
 
+[![BloodPkg](https://bloodpkg.org/badge/lestercrafton/blood-route.svg)](https://bloodpkg.org/pkg/lestercrafton/blood-route/)
+
 **Which support requests can a local rule classify before an agent calls a model?**
 
 Blood Route suggests a queue, records the evidence used and lets a reviewer replay the decision. It runs offline. A label such as `order_status` describes an intent. It grants no permission to open an order, change an account or move money.
