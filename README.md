@@ -8,6 +8,8 @@ Blood Route suggests a queue, records the evidence used and lets a reviewer repl
 
 Experimental v0.3.0 · MIT OR Apache-2.0 · blood_version: 0.0.21
 
+[Report a vulnerability privately](SECURITY.md#report-a-vulnerability-privately)
+
 ## How often did it get the label right?
 
 The consensus rule made **689 local suggestions on 12,254 held-out requests**. All 689 matched the expected intent. The other 11,565 requests were deferred. These results say nothing about the accuracy of the deferred decisions.
@@ -27,6 +29,8 @@ The new rule deferred all six prior mistakes. It required repeated agreement fro
 ## Quickstart
 
 Use an existing Blood 0.0.21 compiler, make and Python 3.10 or newer. The Makefile disables automatic toolchain downloads. No Python packages, API keys or running servers are required.
+
+If your Blood launcher rejects the older workspace pin, first review the checkout and confirm that `blood toolchain list` includes 0.0.21. For a trusted checkout, use `BLOOD_TOOLCHAIN=0.0.21 make build` and the same prefix for the other Make targets.
 
 ```sh
 make build
