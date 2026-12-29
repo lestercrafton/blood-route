@@ -37,7 +37,7 @@ MASSIVE and Snips were held back from rule selection. Their training data were i
 
 ### Repeat the evaluation
 
-With an existing Blood 0.0.21 compiler and Python 3.10+, run these commands from the root. Only the two fetch commands use the network. The reports include validation rows for context. Those rows are excluded from the table above.
+With an existing Blood 0.0.25 compiler and Python 3.10+, run these commands from the root. Only the two fetch commands use the network. The reports include validation rows for context. Those rows are excluded from the table above.
 
 ```sh
 make all

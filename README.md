@@ -6,7 +6,7 @@ Blood Route suggests a queue, records the evidence used and lets a reviewer repl
 
 [Run the example](#quickstart) · [Check the four benchmarks](bench/CONSENSUS.md) · [Test USD arithmetic](money/README.md) · [Check the Blood code](core/src/route.blood) · [Connect an MCP client](#local-mcp)
 
-Experimental v0.3.0 · MIT OR Apache-2.0 · blood_version: 0.0.21
+Experimental v0.3.0 · MIT OR Apache-2.0 · blood_version: 0.0.25
 
 [Report a vulnerability privately](SECURITY.md#report-a-vulnerability-privately)
 
@@ -28,9 +28,7 @@ The new rule deferred all six prior mistakes. It required repeated agreement fro
 
 ## Quickstart
 
-Use an existing Blood 0.0.21 compiler, make and Python 3.10 or newer. The Makefile disables automatic toolchain downloads. No Python packages, API keys or running servers are required.
-
-If your Blood launcher rejects the older workspace pin, first review the checkout and confirm that `blood toolchain list` includes 0.0.21. For a trusted checkout, use `BLOOD_TOOLCHAIN=0.0.21 make build` and the same prefix for the other Make targets.
+Use an existing Blood 0.0.25 compiler, make and Python 3.10 or newer. The Makefile disables automatic toolchain downloads. No Python packages, API keys or running servers are required.
 
 ```sh
 make build

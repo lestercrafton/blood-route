@@ -4,7 +4,7 @@ This offline experiment asks whether the arithmetic on a **single positive USD l
 
 ## Try it
 
-With Blood 0.0.21 and Python 3.10+ already available, run these commands from this directory.
+With Blood 0.0.25 and Python 3.10+ already available, run these commands from this directory.
 
 ```sh
 make build
