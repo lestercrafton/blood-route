@@ -100,3 +100,18 @@ Only commands with `--fetch` retrieve public evaluation data. See [dataset licen
 For the previous phrase rule only, [one timing run](bench/timing.json) on an Apple M3 Max took a median 30.594 ms per 996 requests over 15 batches. This repeats six synthetic requests against 15 examples in a warm Python process. It includes two Blood CLI starts, indexing and in-memory receipt generation. Actual throughput depends on the input distribution, index size, runtime and hardware.
 
 Blood is pre-alpha. This project is for evaluation and read-only integration. It does not sign evidence, authenticate users, send requests, or certify settlement, insurance or financial decisions.
+
+## Part of the Blood Agent Guardrail Suite
+
+Use this repository standalone, or run all 8 engines together through **[`blood-gateway`](https://github.com/lestercrafton/blood-gateway)** — a single zero-dependency stdio & Streamable HTTP MCP proxy, CLI, and MCP server (`brew tap lestercrafton/tap && brew install blood-gateway`):
+
+| Stage | Repository | Role |
+|---|---|---|
+| Unified Gateway | [`blood-gateway`](https://github.com/lestercrafton/blood-gateway) | Drop-in MCP proxy, RBAC/SSRF/path gate, SQL/shell guard & FIPS 180-4 ledger |
+| 0. Pre-deploy | [`blood-preflight`](https://github.com/lestercrafton/blood-preflight) | Static traps, capability audit, SARIF & diagnostic compression |
+| 1. Ingress | [`blood-mcp-http`](https://github.com/lestercrafton/blood-mcp-http) | Streamable HTTP MCP transport & strict JSON-RPC validation |
+| 2. Triage | [`blood-route`](https://github.com/lestercrafton/blood-route) | Offline deterministic intent routing (zero model calls) |
+| 3. Payload Guard | [`blood-scrub`](https://github.com/lestercrafton/blood-scrub) | Secrets/PII redaction, Trojan-Source Unicode & OWASP LLM01 firewall |
+| 4. Budget & Loops | [`blood-meter`](https://github.com/lestercrafton/blood-meter) | Micro-USD/token budget ledger & step-cap enforcement |
+| 5. Action & HITL | [`latchscribe`](https://github.com/lestercrafton/latchscribe) | Draft-only staging, human approvals & durable retry/conflict policy |
+| 6. Eval & Replay | [`blood-cassette`](https://github.com/lestercrafton/blood-cassette) | Deterministic cassette replay & 5-class fault injection |
